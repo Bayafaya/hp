@@ -7,7 +7,7 @@ export function Debug() {
   return (
     <>
       <Stats />
-      <axesHelper args={[2]} />
+      <axesHelper args={[1]} />
     </>
   )
 }

@@ -1,19 +1,20 @@
-import { OrbitControls } from '@react-three/drei'
+import { lazy } from 'react'
+import { IS_DEBUG } from '@/config/scene'
 import { Lights } from './Lights'
 import { Debug } from './Debug'
-import { Floor } from '@/components/three/Floor'
-import { InteractiveBox } from '@/components/three/InteractiveBox'
+import { PadStory } from './PadStory'
 
-/** Содержимое сцены. Сюда добавляются модели, эффекты и т.д. */
+const LightsDebug = IS_DEBUG
+  ? lazy(() => import('./debug/LightsDebug').then((m) => ({ default: m.LightsDebug })))
+  : null
+
+/** Содержимое сцены: свет + прокладка, которую ведёт скролл страницы. */
 export function World() {
   return (
     <>
       <Debug />
-      <Lights />
-      <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.1} />
-
-      <InteractiveBox position={[0, 0.5, 0]} />
-      <Floor />
+      {LightsDebug ? <LightsDebug /> : <Lights />}
+      <PadStory />
     </>
   )
 }

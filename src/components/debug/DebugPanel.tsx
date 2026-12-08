@@ -1,10 +1,10 @@
 import { Leva } from 'leva'
-import { IS_DEBUG } from '@/config/scene'
 
 /**
- * Панель leva видна только в режиме #debug.
- * useControls можно использовать в любом компоненте — без #debug берутся значения по умолчанию.
+ * Панель leva. Компонент грузится лениво и только в режиме #debug (см. App.tsx),
+ * поэтому leva не попадает в основной бандл.
+ * useControls используйте только в debug-модулях, которые тоже грузятся лениво (пример: scene/debug/LightsDebug.tsx).
  */
 export function DebugPanel() {
-  return <Leva hidden={!IS_DEBUG} collapsed={false} />
+  return <Leva collapsed={false} />
 }

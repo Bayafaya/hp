@@ -1,6 +1,6 @@
 # hp
 
-3D-проект на **three.js** + **React** (React Three Fiber).
+Промо-лендинг прокладок **Levante Premium**: скролл-сюжет с процедурной 3D-прокладкой на **three.js** + **React** (React Three Fiber). Что и зачем строим — [SPEC.md](SPEC.md).
 
 ## Стек
 
@@ -26,30 +26,54 @@ Debug-режим (панель leva, FPS, оси): открыть `http://localh
 
 ## Архитектура
 
+Неподвижный прозрачный Canvas лежит **под** обычной HTML-страницей с нативным скроллом. Страница состоит из глав `<section data-chapter="…">`; `useScrollTracking` меряет их и кладёт в стор, а `PadStory` в `useFrame` считает прогресс текущей главы и интерполирует позу прокладки по ключевым кадрам из `config/timeline.ts`.
+
 ```
 public/
+  images/      фото бренда (WebP; *-wide — десктоп, *-tall — телефон)
   models/      .glb / .gltf модели   → useGLTF('/models/name.glb')
   textures/    текстуры              → useTexture('/textures/name.jpg')
-  hdri/        карты окружения       → <Environment files="/hdri/name.hdr" />
+  hdri/        карты окружения
 src/
   main.tsx                 точка входа
-  app/App.tsx              композиция слоёв: Canvas + HTML UI
-  config/scene.ts          константы: камера, DPR, цвета, флаг debug
+  app/App.tsx              композиция слоёв: Canvas + страница + шапка + загрузка
+  config/
+    scene.ts               камера, свет, цвета, размеры прокладки, флаг debug
+    quality.ts             качество графики по устройству (low/high, ?quality=low)
+    products.ts            линейка: 5 вариантов с данными с упаковки + параметры 3D-формы
+    timeline.ts            главы и ключевые кадры позы прокладки
   scene/                   всё внутри <Canvas>
-    Experience.tsx         Canvas, настройки рендерера, Suspense
-    World.tsx              содержимое сцены (сюда добавлять объекты)
+    Experience.tsx         Canvas, рендерер, пауза рендера под непрозрачными разделами
+    World.tsx              содержимое сцены
+    PadStory.tsx           прокладка, ведомая скроллом (+ кольцо часов, тень)
+    choreography.ts        выборка позы по scrollY
     Lights.tsx             освещение
+    StudioEnvironment.tsx  студийное окружение для отражений (PMREM, без HDRI)
     Debug.tsx              Stats / хелперы (только в #debug)
+    debug/                 debug-обёртки с leva (грузятся лениво только в #debug)
   components/
-    three/                 переиспользуемые 3D-компоненты (меши, модели)
-    ui/                    HTML-интерфейс поверх Canvas (Overlay, Loading)
+    three/
+      pad/                 процедурная прокладка: геометрия, canvas-текстуры, материалы, Pad.tsx
+      HoursRing.tsx        золотое кольцо «10 часов»
+      SoftShadow.tsx       мягкая тень-плоскость
+    ui/
+      Page.tsx             порядок глав
+      sections/            главы страницы (Hero, Layers, Absorb, … Finale)
+      parts/               Logo, Picture, Drops, иконки
+      Overlay.tsx          шапка и полоса прогресса
+      LoadingScreen.tsx
     debug/                 debug-панель leva
-  store/                   zustand-сторы
-  hooks/                   кастомные хуки
-  shaders/                 GLSL (импорт: import frag from './x.frag?raw')
-  utils/                   вспомогательные функции
-  styles/                  глобальные стили
+  store/                   zustand: скролл, раскладка глав, выбранный вариант
+  hooks/                   useScrollTracking, useChapterProgress, useReveal
+  utils/                   math (clamp/lerp/smoothstep), scroll (прогресс глав)
+  styles/                  глобальные стили и темы фона
 ```
+
+### Как добавить главу
+
+1. Добавить id в `CHAPTERS` и ключевые кадры `key('<id>', at, {…})` в `build()` (`src/config/timeline.ts`).
+2. Сделать раздел в `src/components/ui/sections/` с `data-chapter="<id>"` (липкая сцена — класс `chapter--sticky` и `--h`).
+3. Вставить его в `Page.tsx` в том же порядке, что и в `CHAPTERS`.
 
 ### Правила
 

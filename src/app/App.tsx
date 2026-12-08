@@ -1,19 +1,38 @@
-import { Experience } from '@/scene/Experience'
+import { lazy, Suspense } from 'react'
+import { Page } from '@/components/ui/Page'
 import { Overlay } from '@/components/ui/Overlay'
 import { LoadingScreen } from '@/components/ui/LoadingScreen'
-import { DebugPanel } from '@/components/debug/DebugPanel'
+import { IS_DEBUG } from '@/config/scene'
 
 /**
- * Корневой компонент: 3D-слой (Canvas) + HTML-слои поверх него.
+ * 3D (three.js + R3F + drei) — отдельный чанк, грузится лениво.
+ * Лёгкий HTML-слой (страница, экран загрузки) показывается сразу, не дожидаясь ~1 МБ JS.
+ */
+const Experience = lazy(() => import('@/scene/Experience').then((m) => ({ default: m.Experience })))
+
+/** leva попадает в сборку только как отдельный чанк и грузится только в #debug */
+const DebugPanel = IS_DEBUG
+  ? lazy(() => import('@/components/debug/DebugPanel').then((m) => ({ default: m.DebugPanel })))
+  : null
+
+/**
+ * Корневой компонент: fixed-canvas с 3D-прокладкой под скроллящейся страницей + HUD.
  * Всё, что относится к WebGL, живёт в src/scene, UI — в src/components/ui.
  */
 export function App() {
   return (
     <>
-      <Experience />
+      <Suspense fallback={null}>
+        <Experience />
+      </Suspense>
+      <Page />
       <Overlay />
       <LoadingScreen />
-      <DebugPanel />
+      {DebugPanel && (
+        <Suspense fallback={null}>
+          <DebugPanel />
+        </Suspense>
+      )}
     </>
   )
 }
