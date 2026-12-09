@@ -26,7 +26,8 @@ const PANELS: Panel[] = [
   { form: 'rect', color: '#ffd6e0', intensity: 1.6, position: [-7, 1, 3], scale: [4, 8] },
   { form: 'rect', color: '#dce9ff', intensity: 1.3, position: [7, 0, 2], scale: [4, 8] },
   { form: 'circle', color: '#ffffff', intensity: 4, position: [3, 3, 7], scale: [2.2, 2.2] },
-  { form: 'rect', color: '#f6e2e2', intensity: 0.7, position: [0, -6, 0], scale: [12, 12] },
+  // светлый «пол» студии: камера свободная, и снизу прокладка (основа, изнанка слоёв) не должна быть серой
+  { form: 'rect', color: '#fbf0f0', intensity: 1.7, position: [0, -6, 0], scale: [12, 12] },
 ]
 
 /** Светлые стены «студии» между панелями — без них в стекле гранул по краю отражается чернота */

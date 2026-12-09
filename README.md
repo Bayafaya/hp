@@ -44,7 +44,8 @@ src/
   scene/                   всё внутри <Canvas>
     Experience.tsx         Canvas, рендерер, предкомпиляция шейдеров за экраном загрузки
     World.tsx              содержимое сцены
-    ProductStage.tsx       прокладка в кадре: ракурс, клик → слои, наведение, параллакс, тень
+    ProductStage.tsx       прокладка в кадре: ракурс, клик → слои, наведение, тень
+    FreeCamera.tsx         свободная камера (OrbitControls) + возврат ракурса при раскрытии
     Lights.tsx             освещение
     StudioEnvironment.tsx  студийное окружение для отражений (PMREM, без HDRI)
     Debug.tsx              Stats / хелперы (только в #debug)
