@@ -39,7 +39,7 @@ npm run lint      # oxlint
 ## Правила кода
 
 - 3D — только внутри `<Canvas>`: `src/scene/`, `src/components/three/`. `useFrame`/`useThree` вне Canvas не работают.
-- HTML-UI — `src/components/ui/`, поверх Canvas; у `.overlay` `pointer-events: none`.
+- HTML-UI — `src/components/ui/`, поверх Canvas; Canvas сам принимает клики по прокладке — HTML не должен её перекрывать.
 - Связь 3D ↔ UI — через zustand (`src/store/`). В `useFrame` читать `useAppStore.getState()`, не хук.
 - Анимации — мутацией `ref` в `useFrame`, не через `setState`.
 - Константы сцены (камера, свет, цвета) — в `src/config/scene.ts`, качество графики — в `src/config/quality.ts`.

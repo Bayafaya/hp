@@ -166,8 +166,8 @@ export const PRODUCTS: Product[] = [
   },
 ]
 
-/** Прокладка, которая играет главную роль в скролл-истории */
-export const STORY_VARIANT: VariantId = 'day240'
+/** Прокладка, которую показывает сцена */
+export const PRODUCT_VARIANT: VariantId = 'day240'
 
 export function getProduct(id: VariantId): Product {
   return PRODUCTS.find((p) => p.id === id) ?? PRODUCTS[0]

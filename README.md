@@ -1,6 +1,6 @@
 # hp
 
-Промо-лендинг прокладок **Levante Premium**: скролл-сюжет с процедурной 3D-прокладкой на **three.js** + **React** (React Three Fiber). Что и зачем строим — [SPEC.md](SPEC.md).
+Прокладка **Levante Premium** крупно в 3D — процедурная модель на **three.js** + **React** (React Three Fiber); клик раскрывает слои. Что и зачем строим — [SPEC.md](SPEC.md).
 
 ## Стек
 
@@ -26,59 +26,47 @@ Debug-режим (панель leva, FPS, оси): открыть `http://localh
 
 ## Архитектура
 
-Неподвижный прозрачный Canvas лежит **под** обычной HTML-страницей с нативным скроллом. Страница состоит из глав `<section data-chapter="…">`; `useScrollTracking` меряет их и кладёт в стор, а `PadStory` в `useFrame` считает прогресс текущей главы и интерполирует позу прокладки по ключевым кадрам из `config/timeline.ts`.
+Прозрачный Canvas на весь экран (фон-студию даёт CSS), страница не скроллится. `ProductStage` ставит прокладку в кадр и по клику (`layersOpen` в сторе) плавно раскрывает слои; кнопка внизу делает то же для клавиатуры и скринридеров. Скролл-лендинг из 11 глав, который был здесь раньше, лежит в коммите `2401747`.
 
 ```
 public/
-  images/      фото бренда (WebP; *-wide — десктоп, *-tall — телефон)
+  images/      фото бренда (WebP; сейчас не используются)
   models/      .glb / .gltf модели   → useGLTF('/models/name.glb')
   textures/    текстуры              → useTexture('/textures/name.jpg')
   hdri/        карты окружения
 src/
   main.tsx                 точка входа
-  app/App.tsx              композиция слоёв: Canvas + страница + шапка + загрузка
+  app/App.tsx              композиция: Canvas + кнопка «Раскрыть слои» + загрузка
   config/
     scene.ts               камера, свет, цвета, размеры прокладки, флаг debug
     quality.ts             качество графики по устройству (low/high, ?quality=low)
     products.ts            линейка: 5 вариантов с данными с упаковки + параметры 3D-формы
-    timeline.ts            главы и ключевые кадры позы прокладки
   scene/                   всё внутри <Canvas>
-    Experience.tsx         Canvas, рендерер, пауза рендера под непрозрачными разделами
+    Experience.tsx         Canvas, рендерер, предкомпиляция шейдеров за экраном загрузки
     World.tsx              содержимое сцены
-    PadStory.tsx           прокладка, ведомая скроллом (+ кольцо часов, тень)
-    choreography.ts        выборка позы по scrollY
+    ProductStage.tsx       прокладка в кадре: ракурс, клик → слои, наведение, параллакс, тень
     Lights.tsx             освещение
     StudioEnvironment.tsx  студийное окружение для отражений (PMREM, без HDRI)
     Debug.tsx              Stats / хелперы (только в #debug)
     debug/                 debug-обёртки с leva (грузятся лениво только в #debug)
   components/
     three/
-      pad/                 процедурная прокладка: геометрия, canvas-текстуры, материалы, Pad.tsx
-      HoursRing.tsx        золотое кольцо «10 часов»
+      pad/                 процедурная прокладка: геометрия, поле высот → текстуры, волокна (padMaterial), Pad.tsx
       SoftShadow.tsx       мягкая тень-плоскость
     ui/
-      Page.tsx             порядок глав
-      sections/            главы страницы (Hero, Layers, Absorb, … Finale)
-      parts/               Logo, Picture, Drops, иконки
-      Overlay.tsx          шапка и полоса прогресса
+      LayersToggle.tsx     кнопка «Раскрыть слои / Собрать прокладку»
+      parts/Logo.tsx       текстовый логотип (экран загрузки)
       LoadingScreen.tsx
     debug/                 debug-панель leva
-  store/                   zustand: скролл, раскладка глав, выбранный вариант
-  hooks/                   useScrollTracking, useChapterProgress, useReveal
-  utils/                   math (clamp/lerp/smoothstep), scroll (прогресс глав)
-  styles/                  глобальные стили и темы фона
+  store/                   zustand: загрузка, раскрыты ли слои
+  utils/                   math (clamp/lerp/smoothstep)
+  styles/                  глобальные стили
 ```
-
-### Как добавить главу
-
-1. Добавить id в `CHAPTERS` и ключевые кадры `key('<id>', at, {…})` в `build()` (`src/config/timeline.ts`).
-2. Сделать раздел в `src/components/ui/sections/` с `data-chapter="<id>"` (липкая сцена — класс `chapter--sticky` и `--h`).
-3. Вставить его в `Page.tsx` в том же порядке, что и в `CHAPTERS`.
 
 ### Правила
 
 - **3D только внутри `<Canvas>`** (`src/scene`, `src/components/three`). Хуки R3F (`useFrame`, `useThree`) работают только там.
-- **UI это обычный HTML** поверх Canvas (`src/components/ui`). У `.overlay` стоит `pointer-events: none`, чтобы не перехватывать управление камерой.
+- **UI это обычный HTML** поверх Canvas (`src/components/ui`). Canvas сам принимает клики (по прокладке); HTML поверх него должен быть маленьким и не перекрывать её.
 - **Связь 3D ↔ UI** идёт через zustand (`src/store`). В `useFrame` читайте стор через `useAppStore.getState()`, а не через хук, чтобы не вызывать ре-рендеры.
 - **Анимации** делайте мутацией `ref` в `useFrame`, а не через `setState`.
 - **Импорт** идёт через алиас `@/` → `src/`.

@@ -9,9 +9,23 @@ export const PREFERS_REDUCED_MOTION =
 /** Узкий «продуктовый» объектив: меньше перспективных искажений, как на студийных рендерах */
 export const CAMERA = {
   fov: 30,
-  near: 0.5,
+  /** ближняя плоскость мала: камеру можно поднести вплотную к волокнам */
+  near: 0.1,
   far: 60,
   position: [0, 0, 8] as Vector3Tuple,
+}
+
+/** Свободная камера (OrbitControls): пределы и «инерция» */
+export const ORBIT = {
+  /** ближе — уже рассматривание отдельных волокон, дальше — прокладка теряется в кадре */
+  minDistance: 1.2,
+  maxDistance: 16,
+  /** насколько далеко от центра сцены можно увести точку вращения (сдвиг, приближение к курсору) */
+  maxTargetRadius: 2.2,
+  /** затухание инерции после отпускания (меньше — дольше «катится») */
+  damping: 0.08,
+  /** сдвиг указателя (px) между нажатием и отпусканием, после которого это вращение, а не клик */
+  clickSlop: 8,
 }
 
 export const LIGHTS = {
@@ -19,22 +33,20 @@ export const LIGHTS = {
   keyLight: 2.8,
   rim: 1.6,
   environment: 0.5,
-  exposure: 1.0,
+  exposure: 1.08,
 }
 
 export const COLORS = {
   padWhite: '#ffffff',
   padSide: '#f6f2f1',
   pink: '#f2a7bd',
-  pinkDeep: '#e5869f',
   flower: '#8d7a86',
-  barrier: 'rgba(244, 150, 180, 0.32)',
-  distribution: '#f3f6fb',
+  distribution: '#fcfcfd',
   core: '#f8fafd',
-  beadLight: '#8cc0f5',
-  beadDeep: '#2f6fd0',
-  drop: '#d9ecff',
-  gold: '#d6a23e',
+  /** оттенок гранулы (множится на прошедший сквозь неё свет) */
+  beadTint: '#d8eaff',
+  /** цвет поглощения в толще гранулы */
+  beadDeep: '#5aa6ff',
   shadow: '#b9858b',
   highlight: '#ff8fae',
   hemiSky: '#ffffff',
@@ -45,14 +57,16 @@ export const COLORS = {
 /** 1 мм в единицах сцены: прокладка 240 мм = 2.4 единицы */
 export const MM = 0.01
 
-/** Длина прокладки из истории в единицах сцены — от неё считается масштаб на экране */
-export const STORY_PAD_LENGTH = 240 * MM
+/** Длина показываемой прокладки (Day 240) в единицах сцены — от неё считается масштаб на экране */
+export const PAD_LENGTH = 240 * MM
 
 export const PAD = {
   /** визуальное преувеличение толщины, чтобы «подушка» читалась на экране */
   puffScale: 2,
+  /** во сколько раз преувеличить рельеф стёжки при смещении вершин (верх QUALITY.high) */
+  reliefScale: 1.6,
   /** подъём кончиков (изгиб, как на рендерах), единицы сцены на 240 мм */
-  bend: 0.16,
+  bend: 0.26,
   /** расстояние между слоями в разобранном виде */
   explodeGap: 0.46,
   /** радиус гелевой гранулы */

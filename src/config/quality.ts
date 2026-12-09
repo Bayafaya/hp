@@ -13,12 +13,22 @@ type QualitySettings = {
   dpr: [number, number]
   antialias: boolean
   powerPreference: WebGLPowerPreference
-  /** сетка верхнего слоя прокладки: [вдоль, поперёк] */
+  /** сетка внутренних слоёв прокладки: [вдоль, поперёк] */
   padSegments: [number, number]
-  /** ширина canvas-текстур верхнего слоя, px */
+  /** сетка верхнего слоя; на high — плотная (~0.45 мм), стёжка выдавлена в геометрию */
+  topSegments: [number, number]
+  /** смещать вершины верхнего слоя по рельефу стёжки (видно на силуэте и под углом) */
+  displacement: boolean
+  /** ширина процедурных текстур верхнего слоя, px */
   textureSize: number
-  /** слоёв гелевых гранул в ядре (1 или 2) */
-  beadLayers: 1 | 2
+  /** сторона плитки волокон нетканого полотна, px (на 8 мм) */
+  fiberSize: number
+  /** сетка пухлого распределяющего слоя (на high рельеф выдавлен в геометрию) */
+  fluffSegments: [number, number]
+  /** разрешение прохода прозрачности (стеклянные гелевые гранулы) относительно экрана */
+  transmissionScale: number
+  /** слоёв гелевых гранул в ядре */
+  beadLayers: 1 | 2 | 3
   /** детализация сферы гранулы (IcosahedronGeometry detail) */
   beadDetail: number
 }
@@ -30,8 +40,13 @@ const PRESETS: Record<QualityTier, QualitySettings> = {
     antialias: false,
     powerPreference: 'default',
     padSegments: [130, 38],
+    topSegments: [150, 44],
+    displacement: false,
     textureSize: 1024,
-    beadLayers: 1,
+    fiberSize: 512,
+    fluffSegments: [80, 24],
+    transmissionScale: 0.75,
+    beadLayers: 2,
     beadDetail: 1,
   },
   high: {
@@ -40,8 +55,13 @@ const PRESETS: Record<QualityTier, QualitySettings> = {
     antialias: true,
     powerPreference: 'high-performance',
     padSegments: [200, 56],
+    topSegments: [540, 150],
+    displacement: true,
     textureSize: 2048,
-    beadLayers: 2,
+    fiberSize: 1024,
+    fluffSegments: [340, 96],
+    transmissionScale: 1,
+    beadLayers: 3,
     beadDetail: 2,
   },
 }

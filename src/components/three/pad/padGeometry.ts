@@ -222,49 +222,87 @@ function ellipseDistance(x: number, z: number, cx: number, a: number, b: number)
   return f / Math.max(2 * Math.sqrt(gx * gx + gz * gz), 1e-6)
 }
 
-/** Рисунок тиснения верхнего слоя — общий для геометрии и текстур */
-export function padOrnament(p: PadGeometryParams, outline: Outline) {
-  const L = p.length * MM
-  const waistHalf = outline.edgeZ(0)
-  const center = { a: Math.min(0.27 * L, 72 * MM), b: Math.max(waistHalf - 10 * MM, 12 * MM) }
-  const ends = p.wings
-    ? { cx: Math.min(0.37 * L, 0.5 * L - 26 * MM), a: Math.min(0.1 * L, 26 * MM), b: (p.width * MM) / 2 - 12 * MM }
-    : null
-  /** линия объёмного бортика: отступ от края */
-  const barrierInset = 8.5 * MM
-  const barrierReach = 0.4 * L
-  return { center, ends, barrierInset, barrierReach, waistHalf }
+export type Ornament = {
+  /** овальный канал вокруг розовой вставки: полуоси */
+  center: { a: number; b: number }
+  /** круги на концах (стёжка внутри идёт кольцами) — только у вариантов с крылышками */
+  ends: { cx: number; r: number } | null
+  /** прямые объёмные полосы-бортики вдоль прокладки: |z| центра, полуширина, докуда тянутся по x */
+  barrier: { z: number; half: number; reach: number } | null
+  /** ширина плоской запаянной кромки с точечным тиснением */
+  rimWidth: number
+  /** ширина скруглённого «плеча» подушки от кромки до плоского верха */
+  rampWidth: number
+  /** розовая вставка: полудлина и полуширина */
+  insert: { hw: number; hh: number }
 }
 
-/** Пухлый верхний слой с оттиснутыми каналами и бортиками */
+/**
+ * Рисунок тиснения верхнего слоя — общий для геометрии и текстур.
+ * Пропорции сняты с фото прокладки сверху: по x — доли длины, по z — доли ширины в талии.
+ */
+export function padOrnament(p: PadGeometryParams, outline: Outline): Ornament {
+  const L = p.length * MM
+  const waistHalf = outline.edgeZ(0)
+  const center = { a: (p.wings ? 0.168 : 0.26) * L, b: Math.max(0.56 * waistHalf, 9 * MM) }
+  const r = Math.min(0.08 * L, 0.6 * waistHalf)
+  let barrier: Ornament['barrier'] = null
+  if (p.barriers) {
+    const z = 0.74 * waistHalf
+    const half = Math.max(2.2 * MM, 0.08 * waistHalf)
+    // полоса прямая, а концы прокладки скруглены — обрезаем, пока не упрётся в кромку
+    const clearance = z + half + 5 * MM
+    let reach = 0.42 * L
+    while (reach > 0.25 * L && Math.min(outline.edgeZ(reach), outline.edgeZ(-reach)) < clearance) reach -= 1 * MM
+    barrier = { z, half, reach }
+  }
+  return {
+    center,
+    ends: p.wings ? { cx: center.a + 0.8 * r, r } : null,
+    barrier,
+    rimWidth: 3.9 * MM,
+    rampWidth: Math.min(8, p.width * 0.11) * MM,
+    insert: { hw: 0.115 * L, hh: 0.32 * waistHalf },
+  }
+}
+
+/**
+ * Пухлый верхний слой: плоская кромка → скруглённое «плечо» → подушка,
+ * неглубокие каналы по рисунку и прямые полосы-бортики с плоским верхом.
+ */
 export function pillowHeight(p: PadGeometryParams, outline: Outline): HeightFn {
   const puff = p.thickness * MM * PAD.puffScale
-  const rimWidth = 2.4 * MM
-  const rampWidth = Math.min(12, p.width * 0.17) * MM
-  const rimHeight = 0.35 * MM
-  const grooveWidth = 1.7 * MM
-  const grooveDepth = 0.36 * puff
   const o = padOrnament(p, outline)
-  const L = p.length * MM
+  const rimHeight = 0.45 * MM
+  const grooveWidth = 2 * MM
+  const grooveDepth = 0.2 * puff
+  const barrierHeight = 0.16 * puff
+  // мягкие склоны: полоса идёт наискосок к рядам сетки, резкий край дал бы «зубцы»;
+  // чёткие края полосы рисует normal map
+  const soft = 1.3 * MM
 
   return (x, z, d) => {
-    const ramp = smoothstep(rimWidth, rimWidth + rampWidth, d)
-    let h = rimHeight + puff * Math.pow(ramp, 0.75)
+    const t = smoothstep(0, 1, (d - o.rimWidth) / o.rampWidth)
+    // быстрый подъём от кромки и плоский верх — как у настоящей «подушки»
+    const shoulder = 1 - (1 - t) * (1 - t)
+    let h = rimHeight + puff * shoulder
 
-    const g1 = ellipseDistance(x, z, 0, o.center.a, o.center.b)
-    let groove = Math.exp(-(g1 * g1) / (grooveWidth * grooveWidth))
+    const g = ellipseDistance(x, z, 0, o.center.a, o.center.b)
+    let groove = Math.exp(-(g * g) / (grooveWidth * grooveWidth))
     if (o.ends) {
-      const cx = x > 0 ? o.ends.cx : -o.ends.cx
-      const g2 = ellipseDistance(x, z, cx, o.ends.a, o.ends.b)
-      groove = Math.max(groove, Math.exp(-(g2 * g2) / (grooveWidth * grooveWidth)))
+      const dl = Math.hypot(x + o.ends.cx, z) - o.ends.r
+      const dr = Math.hypot(x - o.ends.cx, z) - o.ends.r
+      // овал «прячется» внутри кругов, как на фото
+      groove *= smoothstep(-0.5 * MM, 1 * MM, Math.min(dl, dr))
+      groove = Math.max(groove, Math.exp(-(dl * dl) / (grooveWidth * grooveWidth)), Math.exp(-(dr * dr) / (grooveWidth * grooveWidth)))
     }
-    h -= grooveDepth * groove * ramp
+    h -= grooveDepth * groove * shoulder
 
-    if (p.barriers) {
-      const line = outline.edgeZ(x) - o.barrierInset
-      const t = (Math.abs(z) - line) / (2.6 * MM)
-      const along = 1 - smoothstep(o.barrierReach - 0.08 * L, o.barrierReach, Math.abs(x))
-      h += 0.22 * puff * Math.exp(-t * t) * along * ramp
+    if (o.barrier) {
+      const u = Math.abs(Math.abs(z) - o.barrier.z)
+      const band = 1 - smoothstep(o.barrier.half - soft, o.barrier.half + soft, u)
+      const along = 1 - smoothstep(o.barrier.reach - 4 * MM, o.barrier.reach, Math.abs(x))
+      h += barrierHeight * band * along * shoulder
     }
     return h
   }
@@ -308,7 +346,7 @@ export function wingOutline(spanMm: number, lengthMm: number): WingOutline {
   points.push(...flank)
   for (let k = 1; k < 64; k++) {
     const phi = Math.PI - (Math.PI * k) / 64
-    const r = 1 + 0.045 * Math.cos(6 * (phi - Math.PI / 2)) * Math.sqrt(Math.sin(phi))
+    const r = 1 + 0.065 * Math.cos(6 * (phi - Math.PI / 2)) * Math.sqrt(Math.sin(phi))
     points.push([bw * Math.cos(phi) * r, cS + bh * Math.sin(phi) * r])
   }
   for (let k = flank.length - 1; k >= 0; k--) points.push([-flank[k][0], flank[k][1]])
@@ -360,32 +398,75 @@ export type BeadLayout = {
   scales: Float32Array
 }
 
-/** Гексагональная укладка гранул поверх ядра; второй слой — в «ямках» первого */
-export function layoutBeads(outline: Outline, surfaceY: number, bend: (x: number) => number, layers: 1 | 2): BeadLayout {
+/**
+ * Гелевые гранулы — «россыпь», как на фото бренда: шарики разного размера, плотно, но без рядов.
+ * Случайное заполнение с проверкой пересечений (сетка-хэш по x/z, расстояние в 3D):
+ * нижний слой наполовину утоплен в волокна ядра, следующие лежат выше, в ложбинках.
+ */
+export function layoutBeads(outline: Outline, surfaceY: number, bend: (x: number) => number, layers: 1 | 2 | 3): BeadLayout {
   const r = PAD.beadRadius
-  const step = r * 2.05
-  const rowStep = step * Math.sqrt(3) / 2
   const rand = seededRandom(240)
-  const pos: number[] = []
-  const scl: number[] = []
+  const xs: number[] = []
+  const ys: number[] = []
+  const zs: number[] = []
+  const ss: number[] = []
+  const cell = r * 2.4
+  const grid = new Map<number, number[]>()
+  const key = (cx: number, cz: number) => cx * 4096 + cz
+
+  // площадь ядра — чтобы число попыток не зависело от размера прокладки
+  let area = 0
+  for (let i = 0; i < 200; i++) area += 2 * outline.edgeZ(-outline.half + (outline.half * 2 * (i + 0.5)) / 200)
+  area *= (outline.half * 2) / 200
 
   for (let layer = 0; layer < layers; layer++) {
-    const offsetX = layer === 0 ? 0 : step / 2
-    const offsetZ = layer === 0 ? 0 : rowStep / 3
-    const y = surfaceY + r * (layer === 0 ? 0.85 : 2.35)
-    const rows = Math.floor((outline.maxHalfWidth * 2) / rowStep)
-    for (let row = -Math.ceil(rows / 2); row <= Math.ceil(rows / 2); row++) {
-      const z = row * rowStep + offsetZ
-      const shift = (row & 1) * (step / 2) + offsetX
-      for (let x = -outline.half + shift; x <= outline.half; x += step) {
-        const limit = outline.edgeZ(x) - r * (layer === 0 ? 0.9 : 1.6)
-        if (Math.abs(z) > limit) continue
-        if (layer === 1 && rand() < 0.35) continue
-        const jitter = r * 0.12
-        pos.push(x + (rand() - 0.5) * jitter, y + bend(x) + (rand() - 0.5) * jitter * 0.5, z + (rand() - 0.5) * jitter)
-        scl.push(0.82 + rand() * 0.3)
+    const attempts = Math.round((area / (Math.PI * r * r)) * (layer === 0 ? 14 : 8))
+    for (let n = 0; n < attempts; n++) {
+      const x = (rand() * 2 - 1) * outline.half * 0.96
+      const sc = 0.72 + rand() * 0.45
+      const limit = outline.edgeZ(x) - r * sc * 1.05
+      if (limit <= 0) continue
+      const z = (rand() * 2 - 1) * limit
+      // нижний слой утоплен в волокна, верхние — выше и реже
+      const y = layer === 0 ? r * sc * (0.3 + rand() * 0.35) : r * (0.9 + layer * 1.25 + rand() * 0.5)
+      const cx = Math.floor(x / cell)
+      const cz = Math.floor(z / cell)
+      let free = true
+      for (let i = -1; i <= 1 && free; i++) {
+        for (let j = -1; j <= 1 && free; j++) {
+          const list = grid.get(key(cx + i, cz + j))
+          if (!list) continue
+          for (const k of list) {
+            const dx = xs[k] - x
+            const dy = ys[k] - y
+            const dz = zs[k] - z
+            const min = (ss[k] + sc) * r * 0.97
+            if (dx * dx + dy * dy + dz * dz < min * min) {
+              free = false
+              break
+            }
+          }
+        }
       }
+      if (!free) continue
+      const id = ss.length
+      xs.push(x)
+      ys.push(y)
+      zs.push(z)
+      ss.push(sc)
+      const k = key(cx, cz)
+      const list = grid.get(k)
+      if (list) list.push(id)
+      else grid.set(k, [id])
     }
   }
-  return { count: scl.length, positions: new Float32Array(pos), scales: new Float32Array(scl) }
+
+  const count = ss.length
+  const positions = new Float32Array(count * 3)
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = xs[i]
+    positions[i * 3 + 1] = surfaceY + ys[i] + bend(xs[i])
+    positions[i * 3 + 2] = zs[i]
+  }
+  return { count, positions, scales: new Float32Array(ss) }
 }

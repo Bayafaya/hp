@@ -1,11 +1,8 @@
 import { create } from 'zustand'
-import { STORY_VARIANT, type VariantId } from '@/config/products'
-import type { ChapterMap } from '@/utils/scroll'
 
 /**
  * Глобальное состояние приложения (общий мост между 3D-сценой и HTML-UI).
- * Для частых обновлений внутри useFrame читайте стор через useAppStore.getState(),
- * чтобы не вызывать ре-рендер React.
+ * Внутри useFrame читайте стор через useAppStore.getState(), чтобы не вызывать ре-рендер React.
  */
 type AppState = {
   /** Прогресс загрузки ассетов 0–100 (пишется из сцены, читается экраном загрузки) */
@@ -14,23 +11,13 @@ type AppState = {
   sceneReady: boolean
   setLoadProgress: (progress: number) => void
   setSceneReady: () => void
+  /** WebGL недоступен — вместо сцены текст, кнопка не нужна */
+  noWebGL: boolean
+  setNoWebGL: () => void
 
-  /** window.scrollY — пишет useScrollTracking на каждый scroll */
-  scrollY: number
-  /** высота экрана, px */
-  viewportH: number
-  /** положения глав (data-chapter) в документе — пересчитываются при ресайзе */
-  chapters: ChapterMap
-  setScroll: (scrollY: number) => void
-  setLayout: (viewportH: number, chapters: ChapterMap) => void
-
-  /** указатель мыши, -1..1 (для лёгкого параллакса прокладки) */
-  pointer: { x: number; y: number }
-  setPointer: (x: number, y: number) => void
-
-  /** вариант, выбранный в витрине */
-  variant: VariantId
-  setVariant: (variant: VariantId) => void
+  /** Прокладка раскрыта на слои (переключается кликом по ней или кнопкой) */
+  layersOpen: boolean
+  toggleLayers: () => void
 }
 
 export const useAppStore = create<AppState>()((set) => ({
@@ -38,16 +25,9 @@ export const useAppStore = create<AppState>()((set) => ({
   sceneReady: false,
   setLoadProgress: (loadProgress) => set({ loadProgress }),
   setSceneReady: () => set({ sceneReady: true }),
+  noWebGL: false,
+  setNoWebGL: () => set({ noWebGL: true, sceneReady: true }),
 
-  scrollY: 0,
-  viewportH: typeof window !== 'undefined' ? window.innerHeight : 800,
-  chapters: {},
-  setScroll: (scrollY) => set({ scrollY }),
-  setLayout: (viewportH, chapters) => set({ viewportH, chapters }),
-
-  pointer: { x: 0, y: 0 },
-  setPointer: (x, y) => set({ pointer: { x, y } }),
-
-  variant: STORY_VARIANT,
-  setVariant: (variant) => set({ variant }),
+  layersOpen: false,
+  toggleLayers: () => set((s) => ({ layersOpen: !s.layersOpen })),
 }))

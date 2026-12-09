@@ -29,6 +29,9 @@ const PANELS: Panel[] = [
   { form: 'rect', color: '#f6e2e2', intensity: 0.7, position: [0, -6, 0], scale: [12, 12] },
 ]
 
+/** Светлые стены «студии» между панелями — без них в стекле гранул по краю отражается чернота */
+const ROOM = { color: '#f6eef0', intensity: 0.32 }
+
 /**
  * Окружение для отражений без HDRI: сцена из панелей один раз запекается в PMREM-кубкарту.
  * Легче drei <Environment> (не тянет загрузчики HDR/EXR) и не ходит в сеть.
@@ -40,6 +43,7 @@ export function StudioEnvironment({ intensity = 1 }: { intensity?: number }) {
   useEffect(() => {
     const { gl, scene } = get()
     const studio = new Scene()
+    studio.background = new Color(ROOM.color).multiplyScalar(ROOM.intensity)
     const rect = new PlaneGeometry(1, 1)
     const circle = new CircleGeometry(0.5, 48)
     const materials: MeshBasicMaterial[] = []
